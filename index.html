@@ -521,6 +521,22 @@
     }
     micSay(words || 'Sing through the TV using this phone. It must be on the same Wi-Fi as the TV.', false);
   }
+  // While this is an experiment: what each side offered to connect with, to tell a TV that can't from a network that won't.
+  function micKinds(sdp) {
+    var n = { ip: 0, name: 0, outside: 0 };
+    String(sdp || '').split(/\r?\n/).forEach(function (l) {
+      if (l.indexOf('a=candidate:') !== 0) return;
+      if (/ typ srflx| typ relay/.test(l)) n.outside++;
+      else if (/\.local /.test(l)) n.name++;
+      else n.ip++;
+    });
+    return n.ip + '/' + n.name + '/' + n.outside;
+  }
+  function micWhy(pc) {
+    try {
+      return ' (phone ' + micKinds(pc.localDescription && pc.localDescription.sdp) + ', TV ' + micKinds(pc.remoteDescription && pc.remoteDescription.sdp) + ', ' + pc.iceConnectionState + ')';
+    } catch (e) { return ''; }
+  }
   function micGathered(pc) {
     return new Promise(function (resolve) {
       if (pc.iceGatheringState === 'complete') return resolve();
@@ -536,14 +552,16 @@
     $('micWords').textContent = 'Allow the microphone when your phone asks…';
     // Nothing "improved": every clean-up step adds delay, and delay is what spoils singing.
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }, video: false }).then(function (stream) {
-      var pc = new RTCPeerConnection({ iceServers: [] });
+      var pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
       var me = mic = { pc: pc, stream: stream, lock: null };
       stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
       if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(function (l) { if (mic === me) me.lock = l; else l.release(); }, function () { /* not allowed */ });
       pc.onconnectionstatechange = function () {
         if (mic !== me) return;
         if (pc.connectionState === 'connected') micSay('Mic on. Sing into the phone, and keep it away from the TV speakers or it will squeal.', true);
-        else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected' || pc.connectionState === 'closed') micOff('The mic lost the TV. Tap to try again.');
+        else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') micOff('The mic lost the TV. Tap to try again.' + micWhy(pc));
+        // A dropped link often comes back by itself.
+        else if (pc.connectionState === 'disconnected') setTimeout(function () { if (mic === me && pc.connectionState !== 'connected') micOff('The mic lost the TV. Tap to try again.' + micWhy(pc)); }, 8000);
       };
       $('micWords').textContent = 'Connecting to the TV…';
       return pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return micGathered(pc); }).then(function () {
@@ -562,7 +580,7 @@
           }).catch(function () { if (mic === me) micOff("Couldn't reach the party. Check your connection."); });
         })();
         // Connected or not, don't leave the button stuck.
-        setTimeout(function () { if (mic === me && pc.connectionState !== 'connected') micOff("Couldn't connect. Is this phone on the same Wi-Fi as the TV?"); }, 45000);
+        setTimeout(function () { if (mic === me && pc.connectionState !== 'connected') micOff("Couldn't connect. Is this phone on the same Wi-Fi as the TV?" + micWhy(pc)); }, 45000);
         micSay('Connecting to the TV…', true);
       });
     }).catch(function (e) {
