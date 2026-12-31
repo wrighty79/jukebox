@@ -44,6 +44,8 @@
   .kicker { color: #c8f24a; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
   .side { flex: none; max-width: 45%; color: #a7adb5; font-size: 15px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .side.me { color: #f4f5f6; }
+  .drop { flex: none; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 8px; background: #1d2128; color: #a7adb5; font-size: 16px; font-weight: 700; }
+  .drop.sure { background: #e5484d; color: #fff; }
   .panel { padding-top: 10px; }
   .panel p { color: #a7adb5; padding-bottom: 16px; }
   .field { display: block; margin-bottom: 14px; }
@@ -289,6 +291,23 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden && polling) poll(); });
   window.addEventListener('online', function () { if (polling) poll(); });
 
+  var removeAsk = 0, removeTimer;
+  function removeMine(r) {
+    clearTimeout(removeTimer);
+    if (removeAsk !== r.id) {
+      removeAsk = r.id;
+      removeTimer = setTimeout(function () { removeAsk = 0; drawQueue(); }, 4000);
+      return drawQueue();
+    }
+    removeAsk = 0;
+    rpc('jb_remove', { p_code: link.code, p_pin: pin, p_guest: guest, p_request: r.id }).then(function (res) {
+      if (res && res.ok) {
+        state.queue = state.queue.filter(function (q) { return q.id !== r.id; });
+        toast('Removed ' + r.title);
+      } else toast(res && res.error ? (REASONS[res.error] || "Couldn't remove it.") : "Too late: it's already playing.", true);
+      drawQueue(); markResults();
+    }, function () { toast("Couldn't remove it. Try again.", true); drawQueue(); });
+  }
   function drawQueue() {
     var now = $('now');
     clear(now);
@@ -309,6 +328,15 @@
       main.appendChild(el('div', 'sub', r.artist));
       row.appendChild(main);
       row.appendChild(el('div', r.mine ? 'side me' : 'side', r.mine ? 'You · ' + ordinal(i + 1) + ' in line' : r.requester));
+      if (r.mine) {
+        // Asked for by mistake: two taps, so a slip of the thumb doesn't lose a song.
+        var sure = removeAsk === r.id;
+        var x = el('button', sure ? 'drop sure' : 'drop', sure ? 'Remove?' : '✕');
+        x.type = 'button';
+        x.setAttribute('aria-label', sure ? 'Tap again to remove ' + r.title : 'Remove ' + r.title);
+        x.addEventListener('click', function () { removeMine(r); });
+        row.appendChild(x);
+      }
       next.appendChild(row);
     });
   }
