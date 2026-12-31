@@ -12,7 +12,7 @@
 // The TV shows this page in a frame to play one song with YouTube's own player, and is told how it goes.
 // It holds no keys and takes nothing but a video id (?v=).
 var id = (/[?&]v=([A-Za-z0-9_-]{6,20})/.exec(location.search) || [])[1] || '';
-var player, lastTime = -1, still = 0, started = false;
+var player, lastTime = -1, still = 0, started = false, moved = false, failed = false;
 function tell(event, more) {
   var m = { type: 'jb-player', event: event, v: id };
   if (more) for (var k in more) m[k] = more[k];
@@ -24,12 +24,18 @@ function onYouTubeIframeAPIReady() {
     width: '100%', height: '100%', videoId: id,
     playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1 },
     events: {
-      onReady: function () { tell('ready'); try { player.playVideo(); } catch (e) { /* ignore */ } },
+      onReady: function () {
+        tell('ready');
+        try { player.playVideo(); } catch (e) { /* ignore */ }
+        // An advert may run first, and YouTube says nothing while it does. Don't let the TV
+        // take that silence for a video that won't play and move on to the next one.
+        setTimeout(function () { if (!started && !failed) { started = true; tell('playing', { duration: player.getDuration ? player.getDuration() : 0, time: 0 }); } }, 8000);
+      },
       onStateChange: function (e) {
-        if (e.data === 1) { started = true; tell('playing', { duration: player.getDuration(), time: player.getCurrentTime() }); }
+        if (e.data === 1 && !started) { started = true; tell('playing', { duration: player.getDuration(), time: player.getCurrentTime() }); }
         if (e.data === 0) tell('ended');
       },
-      onError: function (e) { tell('error', { code: e.data }); }
+      onError: function (e) { failed = true; tell('error', { code: e.data }); }
     }
   });
   // A picture that stops moving without a word: say so, so the queue isn't held up.
@@ -37,9 +43,11 @@ function onYouTubeIframeAPIReady() {
     if (!player || !player.getPlayerState) return;
     var s = player.getPlayerState();
     var t = player.getCurrentTime ? player.getCurrentTime() : 0;
-    if (started && (s === 1 || s === 3)) {
+    // Only once the song itself has moved: the clock stands still all through an advert.
+    if (t > 0 && lastTime > 0 && t !== lastTime) moved = true;
+    if (moved && (s === 1 || s === 3)) {
       still = t === lastTime ? still + 1 : 0;
-      if (still >= 8) { still = 0; tell('error', { code: 'stalled' }); }
+      if (still >= 30) { still = 0; tell('error', { code: 'stalled' }); }
     } else still = 0;
     lastTime = t;
     if (started) tell('time', { time: t, duration: player.getDuration ? player.getDuration() : 0 });
