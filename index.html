@@ -84,7 +84,7 @@
 
   <!-- The party. -->
   <section id="party" hidden>
-    <h1>What should we play?</h1>
+    <h1 id="partyTitle">What should we play?</h1>
     <div class="sticky">
       <div class="offline" id="offline" hidden>Can't reach the party. Check your connection.</div>
       <input class="box" id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false"
@@ -122,10 +122,12 @@
     return {
       base: 'https://' + (parts.r.indexOf('.') >= 0 ? parts.r : parts.r + '.supabase.co'),
       key: parts.k.charAt(0) === '~' ? JWT_HEAD + parts.k.slice(1) : parts.k,
-      code: parts.p.toUpperCase().slice(0, 12)
+      code: parts.p.toUpperCase().slice(0, 12),
+      karaoke: parts.m === 'k' // a karaoke party: you pick what you will sing
     };
   }
   var link = readLink();
+  var KARAOKE = !!(link && link.karaoke);
 
   // ---- what this phone remembers ----
   function recall(key) { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } }
@@ -209,7 +211,7 @@
     $('name').value = name;
     $('pin').value = nameOnly ? pin : '';
     $('pinField').hidden = !!nameOnly;
-    $('joinTitle').textContent = nameOnly ? "What's your name?" : 'Join the party';
+    $('joinTitle').textContent = nameOnly ? "What's your name?" : KARAOKE ? 'Join the karaoke' : 'Join the party';
     $('joinGo').textContent = nameOnly ? 'Save' : 'Join';
     $('joinProblem').textContent = problem || '';
     $('joinGo').disabled = false;
@@ -277,11 +279,11 @@
     clear(now);
     if (state.now) {
       var card = el('div', 'card');
-      card.appendChild(el('div', 'kicker', 'Now playing'));
+      card.appendChild(el('div', 'kicker', KARAOKE ? 'Now singing' : 'Now playing'));
       card.appendChild(el('div', 'title', state.now.title + (state.now.artist ? ' · ' + state.now.artist : '')));
-      card.appendChild(el('div', 'sub', 'Requested by ' + (state.now.mine ? 'you' : state.now.requester)));
+      card.appendChild(el('div', 'sub', (KARAOKE ? 'Sung by ' : 'Requested by ') + (state.now.mine ? 'you' : state.now.requester)));
       now.appendChild(card);
-    } else now.appendChild(el('div', 'note', state.queue.length ? 'Starting soon.' : 'Nothing yet. Pick the first song.'));
+    } else now.appendChild(el('div', 'note', state.queue.length ? 'Starting soon.' : KARAOKE ? 'Nobody yet. Pick a song to sing.' : 'Nothing yet. Pick the first song.'));
     var next = $('next');
     clear(next);
     if (!state.queue.length) next.appendChild(el('div', 'note', 'The queue is empty.'));
@@ -347,7 +349,7 @@
     var place = el('div', 'place');
     main.appendChild(place);
     row.appendChild(main);
-    var button = el('button', 'add', 'Add');
+    var button = el('button', 'add', KARAOKE ? 'Sing' : 'Add');
     button.type = 'button';
     button.setAttribute('aria-label', 'Add ' + song.title + ' by ' + song.artist);
     var item = { song: song, button: button, place: place, busy: false };
@@ -361,7 +363,7 @@
       if (item.busy) return;
       var at = placeOf(item.song);
       item.button.disabled = at >= 0;
-      item.button.textContent = at >= 0 ? 'Added ✓' : 'Add';
+      item.button.textContent = at >= 0 ? 'Added ✓' : KARAOKE ? 'Sing' : 'Add';
       item.place.textContent = at === 0 ? 'Playing now' : at > 0 ? ordinal(at) + ' in line' : '';
     });
   }
@@ -488,6 +490,7 @@
   if (!link) stop("This link isn't complete", 'Scan the code on the TV again with your phone camera.');
   else if (!name || !pin) askToJoin('');
   else enter(null);
+  if (KARAOKE) { document.title = 'Karaoke'; $('partyTitle').textContent = 'What will you sing?'; }
   window.addEventListener('hashchange', function () { location.reload(); });
 })();
 </script>
