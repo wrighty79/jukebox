@@ -537,6 +537,20 @@
       return ' (phone ' + micKinds(pc.localDescription && pc.localDescription.sdp) + ', TV ' + micKinds(pc.remoteDescription && pc.remoteDescription.sdp) + ', ' + pc.iceConnectionState + ')';
     } catch (e) { return ''; }
   }
+  // Give up, saying how far the connection got: checks sent / answered / received from the TV, and the secure link's state.
+  function micFail(me, words) {
+    if (mic !== me) return;
+    var pc = me.pc, sent = 0, answered = 0, got = 0, dtls = '-';
+    var done = function () { if (mic === me) micOff(words + micWhy(pc).replace(/\)$/, ', ' + sent + '/' + answered + '/' + got + ', ' + dtls + ')')); };
+    try {
+      pc.getStats().then(function (stats) {
+        stats.forEach(function (r) {
+          if (r.type === 'candidate-pair') { sent += r.requestsSent || 0; answered += r.responsesReceived || 0; got += r.requestsReceived || 0; }
+          if (r.type === 'transport' && r.dtlsState) dtls = r.dtlsState;
+        });
+      }).then(done, done);
+    } catch (e) { done(); }
+  }
   function micGathered(pc) {
     return new Promise(function (resolve) {
       if (pc.iceGatheringState === 'complete') return resolve();
@@ -559,9 +573,9 @@
       pc.onconnectionstatechange = function () {
         if (mic !== me) return;
         if (pc.connectionState === 'connected') micSay('Mic on. Sing into the phone, and keep it away from the TV speakers or it will squeal.', true);
-        else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') micOff('The mic lost the TV. Tap to try again.' + micWhy(pc));
+        else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') micFail(me, 'The mic lost the TV. Tap to try again.');
         // A dropped link often comes back by itself.
-        else if (pc.connectionState === 'disconnected') setTimeout(function () { if (mic === me && pc.connectionState !== 'connected') micOff('The mic lost the TV. Tap to try again.' + micWhy(pc)); }, 8000);
+        else if (pc.connectionState === 'disconnected') setTimeout(function () { if (mic === me && pc.connectionState !== 'connected') micFail(me, 'The mic lost the TV. Tap to try again.'); }, 8000);
       };
       $('micWords').textContent = 'Connecting to the TV…';
       return pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return micGathered(pc); }).then(function () {
@@ -580,7 +594,7 @@
           }).catch(function () { if (mic === me) micOff("Couldn't reach the party. Check your connection."); });
         })();
         // Connected or not, don't leave the button stuck.
-        setTimeout(function () { if (mic === me && pc.connectionState !== 'connected') micOff("Couldn't connect. Is this phone on the same Wi-Fi as the TV?" + micWhy(pc)); }, 45000);
+        setTimeout(function () { if (mic === me && pc.connectionState !== 'connected') micFail(me, "Couldn't connect. Is this phone on the same Wi-Fi as the TV?"); }, 45000);
         micSay('Connecting to the TV…', true);
       });
     }).catch(function (e) {
