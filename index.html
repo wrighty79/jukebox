@@ -51,6 +51,8 @@
   .pin { letter-spacing: .3em; font-weight: 700; }
   .mic-words { color: #a7adb5; font-size: 15px; line-height: 1.35; padding-bottom: 12px; }
   .go.on { background: #2a2f37; color: #f4f5f6; }
+  .mic-level { display: block; color: #a7adb5; font-size: 15px; padding-bottom: 12px; }
+  .mic-level input { display: block; width: 100%; height: 36px; margin-top: 4px; accent-color: #c8f24a; }
   .go { width: 100%; height: 56px; border-radius: 10px; background: #c8f24a; color: #10130a; font-weight: 800; font-size: 18px; }
   .go:disabled { opacity: .6; }
   .problem { color: #ffb4a8; padding: 0 0 14px; min-height: 1px; }
@@ -103,6 +105,8 @@
       <div class="label">Microphone</div>
       <div class="card">
         <div class="mic-words" id="micWords">Sing through the TV using this phone. It must be on the same Wi-Fi as the TV.</div>
+        <label class="mic-level" id="micLevelRow" hidden>Mic volume
+          <input id="micLevel" type="range" min="1" max="10" step="0.5" value="5" aria-label="Mic volume"></label>
         <button class="go" id="micGo" type="button">Use this phone as the mic</button>
       </div>
     </div>
@@ -518,7 +522,9 @@
       try { m.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* gone */ }
       try { m.pc.close(); } catch (e) { /* gone */ }
       try { if (m.lock) m.lock.release(); } catch (e) { /* gone */ }
+      try { if (m.ctx) m.ctx.close(); } catch (e) { /* gone */ }
     }
+    $('micLevelRow').hidden = true;
     micSay(words || 'Sing through the TV using this phone. It must be on the same Wi-Fi as the TV.', false);
   }
   // While this is an experiment: what each side offered to connect with, to tell a TV that can't from a network that won't.
@@ -564,11 +570,27 @@
     }
     $('micGo').disabled = true;
     $('micWords').textContent = 'Allow the microphone when your phone asks…';
+    // A phone's raw mic is quiet beside a song. Made here, in the tap itself, or an iPhone won't let it run.
+    var AC = window.AudioContext || window.webkitAudioContext, ctx = null;
+    try { if (AC) ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { ctx = null; }
     // Nothing "improved": every clean-up step adds delay, and delay is what spoils singing.
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }, video: false }).then(function (stream) {
       var pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-      var me = mic = { pc: pc, stream: stream, lock: null };
-      stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
+      var me = mic = { pc: pc, stream: stream, lock: null, ctx: ctx };
+      // Louder, with a ceiling so a shout doesn't crackle. If the phone won't run it, the plain mic goes instead.
+      var send = stream;
+      try {
+        if (ctx) {
+          if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+          var gain = ctx.createGain(), limit = ctx.createDynamicsCompressor(), out = ctx.createMediaStreamDestination();
+          gain.gain.value = Number($('micLevel').value) || 5;
+          limit.threshold.value = -8; limit.knee.value = 4; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12;
+          ctx.createMediaStreamSource(stream).connect(gain); gain.connect(limit); limit.connect(out);
+          me.gain = gain;
+          if (ctx.state !== 'suspended' && out.stream.getAudioTracks().length) { send = out.stream; $('micLevelRow').hidden = false; }
+        }
+      } catch (e) { send = stream; }
+      send.getTracks().forEach(function (t) { pc.addTrack(t, send); });
       if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(function (l) { if (mic === me) me.lock = l; else l.release(); }, function () { /* not allowed */ });
       pc.onconnectionstatechange = function () {
         if (mic !== me) return;
@@ -598,6 +620,7 @@
         micSay('Connecting to the TV…', true);
       });
     }).catch(function (e) {
+      try { if (!mic && ctx) ctx.close(); } catch (x) { /* gone */ }
       var denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
       micOff(denied ? 'The microphone was not allowed. Allow it for this page in your browser settings.' : e && e.message === 'wrong_pin' ? 'The PIN has changed. Reload this page.' : "Couldn't start the mic. Try again.");
     });
@@ -605,6 +628,12 @@
   if (KARAOKE) {
     $('micBox').hidden = false;
     $('micGo').addEventListener('click', function () { if (mic) micOff(); else micOn(); });
+    var savedLevel = Number(recall('jb.micLevel'));
+    if (savedLevel >= 1 && savedLevel <= 10) $('micLevel').value = String(savedLevel);
+    $('micLevel').addEventListener('input', function () {
+      remember('jb.micLevel', $('micLevel').value);
+      if (mic && mic.gain) mic.gain.gain.value = Number($('micLevel').value) || 5;
+    });
     window.addEventListener('pagehide', function () { if (mic) micOff(); });
   }
 
