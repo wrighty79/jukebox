@@ -45,6 +45,12 @@ function onYouTubeIframeAPIReady() {
     if (started) tell('time', { time: t, duration: player.getDuration ? player.getDuration() : 0 });
   }, 2000);
 }
+// The TV's remote: OK pauses and carries on.
+window.addEventListener('message', function (e) {
+  var m = e.data;
+  if (!m || m.type !== 'jb-cmd' || !player || !player.getPlayerState) return;
+  if (m.cmd === 'toggle') { if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo(); }
+});
 window.addEventListener('error', function () { if (!player) tell('error', { code: 'no-player' }); }, true);
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
