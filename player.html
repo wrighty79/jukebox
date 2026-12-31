@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JukeBox player</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p,iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
+</head>
+<body>
+<div id="p"></div>
+<script>
+// The TV shows this page in a frame to play one song with YouTube's own player, and is told how it goes.
+// It holds no keys and takes nothing but a video id (?v=).
+var id = (/[?&]v=([A-Za-z0-9_-]{6,20})/.exec(location.search) || [])[1] || '';
+var player, lastTime = -1, still = 0, started = false;
+function tell(event, more) {
+  var m = { type: 'jb-player', event: event, v: id };
+  if (more) for (var k in more) m[k] = more[k];
+  try { parent.postMessage(m, '*'); } catch (e) { /* nobody to tell */ }
+}
+function onYouTubeIframeAPIReady() {
+  if (!id) return tell('error', { code: 'no-video' });
+  player = new YT.Player('p', {
+    width: '100%', height: '100%', videoId: id,
+    playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, playsinline: 1 },
+    events: {
+      onReady: function () { tell('ready'); try { player.playVideo(); } catch (e) { /* ignore */ } },
+      onStateChange: function (e) {
+        if (e.data === 1) { started = true; tell('playing', { duration: player.getDuration(), time: player.getCurrentTime() }); }
+        if (e.data === 0) tell('ended');
+      },
+      onError: function (e) { tell('error', { code: e.data }); }
+    }
+  });
+  // A picture that stops moving without a word: say so, so the queue isn't held up.
+  setInterval(function () {
+    if (!player || !player.getPlayerState) return;
+    var s = player.getPlayerState();
+    var t = player.getCurrentTime ? player.getCurrentTime() : 0;
+    if (started && (s === 1 || s === 3)) {
+      still = t === lastTime ? still + 1 : 0;
+      if (still >= 8) { still = 0; tell('error', { code: 'stalled' }); }
+    } else still = 0;
+    lastTime = t;
+    if (started) tell('time', { time: t, duration: player.getDuration ? player.getDuration() : 0 });
+  }, 2000);
+}
+window.addEventListener('error', function () { if (!player) tell('error', { code: 'no-player' }); }, true);
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
