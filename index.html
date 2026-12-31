@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0d10">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://itunes.apple.com; style-src 'unsafe-inline'; img-src https:; connect-src https:; base-uri 'none'; form-action 'none'">
+<title>JukeBox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: #0b0d10; color: #f4f5f6; font: 400 17px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; cursor: pointer; }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 18px 48px; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 18px 0 6px; min-height: 60px; }
+  .brand { font-weight: 900; font-size: 18px; letter-spacing: .04em; white-space: nowrap; }
+  .brand::before { content: ''; display: inline-block; width: 6px; height: 17px; margin-right: 9px; background: #c8f24a; transform: skewX(-12deg); vertical-align: -2px; }
+  .who { background: none; padding: 10px 0 10px 12px; min-height: 44px; color: #a7adb5; font-size: 15px; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who b { color: #f4f5f6; font-weight: 700; text-decoration: underline; text-decoration-color: #3a4049; text-underline-offset: 3px; }
+  h1 { font-size: 28px; font-weight: 900; line-height: 1.1; padding: 6px 0 12px; }
+  .sticky { position: sticky; top: 0; z-index: 2; background: #0b0d10; padding: 6px 0 10px; }
+  .box { width: 100%; height: 56px; padding: 0 16px; border-radius: 10px; border: 2px solid #2a2f37; background: #14171c; font-size: 18px; outline: none; -webkit-appearance: none; appearance: none; }
+  .box:focus { border-color: #f4f5f6; }
+  .box::placeholder { color: #7d848d; }
+  .label { margin: 26px 0 8px; color: #7d848d; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .note { color: #a7adb5; padding: 14px 0; }
+  .hint { color: #a7adb5; padding: 8px 0 2px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 4px; }
+  .example { min-height: 44px; padding: 8px 14px; border-radius: 8px; background: #14171c; border: 1px solid #2a2f37; color: #f4f5f6; text-align: left; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1d2128; min-height: 72px; }
+  .art { flex: none; width: 52px; height: 52px; border-radius: 6px; background: #1d2128; object-fit: cover; }
+  .main { flex: 1; min-width: 0; }
+  .title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .sub { color: #a7adb5; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line { color: #a7adb5; font-size: 14px; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .place { color: #c8f24a; font-size: 14px; font-weight: 600; }
+  .add { flex: none; min-width: 76px; height: 48px; padding: 0 16px; border-radius: 8px; background: #c8f24a; color: #10130a; font-weight: 800; }
+  .add:disabled { background: #1d2128; color: #a7adb5; cursor: default; }
+  .card { background: #14171c; border-radius: 10px; padding: 14px 16px; }
+  .kicker { color: #c8f24a; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .side { flex: none; max-width: 45%; color: #a7adb5; font-size: 15px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side.me { color: #f4f5f6; }
+  .panel { padding-top: 10px; }
+  .panel p { color: #a7adb5; padding-bottom: 16px; }
+  .field { display: block; margin-bottom: 14px; }
+  .field span { display: block; margin-bottom: 6px; color: #a7adb5; font-size: 15px; }
+  .pin { letter-spacing: .3em; font-weight: 700; }
+  .go { width: 100%; height: 56px; border-radius: 10px; background: #c8f24a; color: #10130a; font-weight: 800; font-size: 18px; }
+  .go:disabled { opacity: .6; }
+  .problem { color: #ffb4a8; padding: 0 0 14px; min-height: 1px; }
+  .toast { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 5; max-width: 536px; margin: 0 auto; padding: 14px 16px; border-radius: 10px; background: #f4f5f6; color: #10130a; font-weight: 700; text-align: center; }
+  .toast.bad { background: #ffb4a8; }
+  .offline { margin: 0 0 10px; padding: 10px 14px; border-radius: 8px; background: #3a2a14; color: #ffd9a0; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">JUKEBOX</div>
+    <button class="who" id="who" type="button" hidden aria-label="Change your name">You are <b id="whoName"></b></button>
+  </div>
+
+  <!-- A link with bits missing, or a party that is over. -->
+  <section class="panel" id="stop" hidden>
+    <h1 id="stopTitle"></h1>
+    <p id="stopText"></p>
+  </section>
+
+  <!-- Name and PIN, once. -->
+  <section class="panel" id="join" hidden>
+    <h1 id="joinTitle">Join the party</h1>
+    <p id="joinText">Your name goes on the TV next to the songs you pick.</p>
+    <label class="field"><span>Your name</span>
+      <input class="box" id="name" maxlength="20" autocomplete="given-name" autocapitalize="words" placeholder="e.g. Sarah"></label>
+    <label class="field" id="pinField"><span>PIN (it's on the TV, by the code)</span>
+      <input class="box pin" id="pin" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0000"></label>
+    <div class="problem" id="joinProblem" role="alert"></div>
+    <button class="go" id="joinGo" type="button">Join</button>
+  </section>
+
+  <!-- The party. -->
+  <section id="party" hidden>
+    <h1>What should we play?</h1>
+    <div class="sticky">
+      <div class="offline" id="offline" hidden>Can't reach the party. Check your connection.</div>
+      <input class="box" id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false"
+        placeholder="Song, artist or a line of the lyrics" aria-label="Song, artist or a line of the lyrics">
+    </div>
+    <div id="hint">
+      <div class="hint">Type a song, an artist, or any words you remember from it. Try:</div>
+      <div class="examples" id="examples"></div>
+    </div>
+    <div id="results" aria-live="polite"></div>
+
+    <div class="label">On the TV now</div>
+    <div id="now"></div>
+    <div class="label">Up next</div>
+    <div id="next"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var JWT_HEAD = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.';
+  var EXAMPLES = ['Mr. Brightside', 'ABBA', 'so good so good so good'];
+
+  // ---- where the party is: everything comes from the link the TV shows ----
+  function readLink() {
+    var parts = {};
+    location.hash.replace(/^#/, '').split('&').forEach(function (bit) {
+      var eq = bit.indexOf('=');
+      if (eq > 0) { try { parts[bit.slice(0, eq)] = decodeURIComponent(bit.slice(eq + 1)); } catch (e) { /* not ours */ } }
+    });
+    if (!parts.r || !parts.k || !parts.p || !/^[a-z0-9.-]+$/i.test(parts.r)) return null;
+    return {
+      base: 'https://' + (parts.r.indexOf('.') >= 0 ? parts.r : parts.r + '.supabase.co'),
+      key: parts.k.charAt(0) === '~' ? JWT_HEAD + parts.k.slice(1) : parts.k,
+      code: parts.p.toUpperCase().slice(0, 12)
+    };
+  }
+  var link = readLink();
+
+  // ---- what this phone remembers ----
+  function recall(key) { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } }
+  function remember(key, value) { try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch (e) { /* private tab */ } }
+  var name = recall('jb.name').slice(0, 20);
+  var guest = recall('jb.guest');
+  if (!/^[a-z0-9]{16,40}$/.test(guest)) {
+    guest = '';
+    var bytes = new Uint8Array(12);
+    (window.crypto || window.msCrypto).getRandomValues(bytes);
+    for (var i = 0; i < bytes.length; i++) guest += ('0' + bytes[i].toString(16)).slice(-2);
+    remember('jb.guest', guest);
+  }
+  var pinKey = link ? 'jb.pin.' + link.code : '';
+  var pin = link ? recall(pinKey) : '';
+
+  // ---- talking to the party ----
+  function rpc(fn, args) {
+    return fetch(link.base + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: link.key, Authorization: 'Bearer ' + link.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args)
+    }).then(function (res) {
+      if (!res.ok) throw new Error('status ' + res.status);
+      return res.json();
+    });
+  }
+  var REASONS = {
+    guest_full: 'You already have 3 songs waiting',
+    duplicate: 'That song is already in the queue',
+    queue_full: 'The queue is full. Try again after a few songs.',
+    locked: 'Too many wrong PINs. Try again in a few minutes.',
+    wrong_pin: "That PIN isn't right. It's on the TV, by the code.",
+    bad_name: 'Pick a name of up to 20 letters'
+  };
+
+  // ---- small helpers ----
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  function ordinal(n) {
+    var t = n % 100;
+    if (t >= 11 && t <= 13) return n + 'th';
+    return n + (['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  }
+  function plain(s) {
+    s = String(s || '').toLowerCase();
+    if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return s.replace(/&/g, ' and ').replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function songKey(s) { return plain(s.title) + '|' + plain(s.artist); }
+  function safeArt(url) { return typeof url === 'string' && /^https:\/\/[^\s"'<>]+$/.test(url) && url.length <= 300 ? url : ''; }
+  var toastTimer;
+  function toast(text, bad) {
+    var t = $('toast');
+    t.textContent = text;
+    t.className = bad ? 'toast bad' : 'toast';
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+  }
+  function show(id) {
+    ['stop', 'join', 'party'].forEach(function (s) { $(s).hidden = s !== id; });
+    $('who').hidden = id !== 'party';
+    if (id !== 'party') stopPolling();
+  }
+  function stop(title, text) {
+    $('stopTitle').textContent = title;
+    $('stopText').textContent = text;
+    show('stop');
+  }
+  function ended() { stop('This party has ended', 'Thanks for the songs. Scan the code on the TV to join the next one.'); }
+
+  // ---- joining: a name and the PIN ----
+  var joining = false;
+  function askToJoin(problem, nameOnly) {
+    $('name').value = name;
+    $('pin').value = nameOnly ? pin : '';
+    $('pinField').hidden = !!nameOnly;
+    $('joinTitle').textContent = nameOnly ? "What's your name?" : 'Join the party';
+    $('joinGo').textContent = nameOnly ? 'Save' : 'Join';
+    $('joinProblem').textContent = problem || '';
+    $('joinGo').disabled = false;
+    show('join');
+    var first = !name || nameOnly ? $('name') : $('pin');
+    setTimeout(function () { try { first.focus(); } catch (e) { /* fine */ } }, 50);
+  }
+  function join() {
+    if (joining) return;
+    var n = $('name').value.replace(/\s+/g, ' ').trim().slice(0, 20);
+    var p = $('pin').value.replace(/\D/g, '');
+    if (!n) { $('joinProblem').textContent = 'Type your name first.'; return; }
+    if (p.length !== 4) { $('joinProblem').textContent = 'The PIN is the 4 numbers on the TV.'; return; }
+    joining = true;
+    $('joinGo').disabled = true;
+    $('joinProblem').textContent = '';
+    rpc('jb_state', { p_code: link.code, p_pin: p, p_guest: guest }).then(function (s) {
+      joining = false;
+      $('joinGo').disabled = false;
+      if (!s || s.live === false) return ended();
+      if (s.error) { $('joinProblem').textContent = REASONS[s.error] || "That didn't work. Try again."; return; }
+      name = n; pin = p;
+      remember('jb.name', name);
+      remember(pinKey, pin);
+      enter(s);
+    }, function () {
+      joining = false;
+      $('joinGo').disabled = false;
+      $('joinProblem').textContent = navigator.onLine === false ? "You're offline. Check your connection and try again." : "Can't reach the party. Try again in a moment.";
+    });
+  }
+  $('joinGo').addEventListener('click', join);
+  $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { if ($('pinField').hidden) join(); else $('pin').focus(); } });
+  $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') join(); });
+  $('who').addEventListener('click', function () { askToJoin('', true); });
+
+  // ---- the queue ----
+  var state = { live: true, now: null, queue: [] };
+  var pollTimer;
+  var polling = false;
+  function stopPolling() { clearTimeout(pollTimer); pollTimer = undefined; polling = false; }
+  function poll() {
+    clearTimeout(pollTimer);
+    if (!polling || document.hidden) return;
+    rpc('jb_state', { p_code: link.code, p_pin: pin, p_guest: guest }).then(function (s) {
+      if (!polling) return;
+      $('offline').hidden = true;
+      if (!s || s.live === false) return ended();
+      if (s.error === 'wrong_pin') { pin = ''; remember(pinKey, ''); return askToJoin('The PIN has changed. Type the one on the TV.'); }
+      if (s.error) { $('offline').textContent = REASONS[s.error] || "Can't reach the party."; $('offline').hidden = false; }
+      else { state = s; drawQueue(); markResults(); }
+      pollTimer = setTimeout(poll, 5000);
+    }, function () {
+      if (!polling) return;
+      $('offline').textContent = navigator.onLine === false ? "You're offline. Check your connection." : "Can't reach the party. Check your connection.";
+      $('offline').hidden = false;
+      pollTimer = setTimeout(poll, 5000);
+    });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && polling) poll(); });
+  window.addEventListener('online', function () { if (polling) poll(); });
+
+  function drawQueue() {
+    var now = $('now');
+    clear(now);
+    if (state.now) {
+      var card = el('div', 'card');
+      card.appendChild(el('div', 'kicker', 'Now playing'));
+      card.appendChild(el('div', 'title', state.now.title + (state.now.artist ? ' · ' + state.now.artist : '')));
+      card.appendChild(el('div', 'sub', 'Requested by ' + (state.now.mine ? 'you' : state.now.requester)));
+      now.appendChild(card);
+    } else now.appendChild(el('div', 'note', state.queue.length ? 'Starting soon.' : 'Nothing yet. Pick the first song.'));
+    var next = $('next');
+    clear(next);
+    if (!state.queue.length) next.appendChild(el('div', 'note', 'The queue is empty.'));
+    state.queue.forEach(function (r, i) {
+      var row = el('div', 'row');
+      var main = el('div', 'main');
+      main.appendChild(el('div', 'title', r.title));
+      main.appendChild(el('div', 'sub', r.artist));
+      row.appendChild(main);
+      row.appendChild(el('div', r.mine ? 'side me' : 'side', r.mine ? 'You · ' + ordinal(i + 1) + ' in line' : r.requester));
+      next.appendChild(row);
+    });
+  }
+  /** Where this song is in the queue: 0 = playing, n = nth in line, -1 = not there. */
+  function placeOf(song) {
+    var key = songKey(song);
+    if (state.now && songKey(state.now) === key) return 0;
+    for (var i = 0; i < state.queue.length; i++) if (songKey(state.queue[i]) === key) return i + 1;
+    return -1;
+  }
+
+  // ---- search: one box, songs and artists first, then lyrics ----
+  var shown = [];      // { song, button, place, lyric }
+  var searchSeq = 0;
+  var searchTimer;
+  var jsonpN = 0;
+  function itunes(term) {
+    return new Promise(function (resolve, reject) {
+      var cb = '__jb' + (++jsonpN);
+      var script = document.createElement('script');
+      var timer = setTimeout(function () { done(); reject(new Error('timeout')); }, 8000);
+      function done() { clearTimeout(timer); try { delete window[cb]; } catch (e) { window[cb] = undefined; } if (script.parentNode) script.parentNode.removeChild(script); }
+      window[cb] = function (data) { done(); resolve(data); };
+      script.onerror = function () { done(); reject(new Error('network')); };
+      script.src = 'https://itunes.apple.com/search?term=' + encodeURIComponent(term) + '&entity=song&limit=20&country=gb&callback=' + cb;
+      document.head.appendChild(script);
+    });
+  }
+  function lyrics(term) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+    return fetch(link.base + '/functions/v1/jukebox-search?q=' + encodeURIComponent(term), {
+      headers: { apikey: link.key, Authorization: 'Bearer ' + link.key, 'x-party-code': link.code, 'x-party-pin': pin },
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (res) { clearTimeout(timer); return res.ok ? res.json() : { matches: [] }; })
+      .then(function (body) { return body && Array.isArray(body.matches) ? body.matches : []; })
+      .catch(function () { clearTimeout(timer); return []; }); // no lyric search: the page carries on without
+  }
+  function songRow(song, line) {
+    var row = el('div', 'row');
+    var art = safeArt(song.artwork);
+    var pic = el(art ? 'img' : 'div', 'art');
+    if (art) {
+      pic.alt = ''; pic.loading = 'lazy'; pic.referrerPolicy = 'no-referrer';
+      pic.onerror = function () { pic.style.visibility = 'hidden'; };
+      pic.src = art;
+    }
+    row.appendChild(pic);
+    var main = el('div', 'main');
+    main.appendChild(el('div', 'title', song.title));
+    main.appendChild(el('div', 'sub', song.artist));
+    if (line) main.appendChild(el('div', 'line', '“' + line + '”'));
+    var place = el('div', 'place');
+    main.appendChild(place);
+    row.appendChild(main);
+    var button = el('button', 'add', 'Add');
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Add ' + song.title + ' by ' + song.artist);
+    var item = { song: song, button: button, place: place, busy: false };
+    button.addEventListener('click', function () { add(item); });
+    row.appendChild(button);
+    shown.push(item);
+    return row;
+  }
+  function markResults() {
+    shown.forEach(function (item) {
+      if (item.busy) return;
+      var at = placeOf(item.song);
+      item.button.disabled = at >= 0;
+      item.button.textContent = at >= 0 ? 'Added ✓' : 'Add';
+      item.place.textContent = at === 0 ? 'Playing now' : at > 0 ? ordinal(at) + ' in line' : '';
+    });
+  }
+  function search(term) {
+    var seq = ++searchSeq;
+    var box = $('results');
+    $('hint').hidden = term.length > 0;
+    if (term.length < 2) { clear(box); shown = []; return; }
+    var songs;          // undefined until iTunes has answered; null = it didn't
+    var matches;        // undefined until the lyric search has answered (or wasn't asked)
+    var lyricsAsked = false;
+    var askLyrics = function () {
+      if (lyricsAsked) return;
+      lyricsAsked = true;
+      lyrics(term).then(function (found) { matches = found; draw(); });
+    };
+    // Songs and artists first, lyric matches under them. Drawn once the songs are in, and again when the lyrics are.
+    var draw = function () {
+      if (seq !== searchSeq || songs === undefined) return;
+      var before = shown;
+      shown = [];
+      var seen = {};
+      var rows = document.createDocumentFragment();
+      var count = 0;
+      (songs || []).forEach(function (t) {
+        if (!t || typeof t.trackName !== 'string' || typeof t.artistName !== 'string' || count >= 12) return;
+        var song = { title: t.trackName.slice(0, 120), artist: t.artistName.slice(0, 120), artwork: t.artworkUrl100 };
+        if (seen[songKey(song)]) return;
+        seen[songKey(song)] = true;
+        rows.appendChild(songRow(song, ''));
+        count++;
+      });
+      var songCount = count;
+      var byLyrics = [];
+      (matches || []).slice(0, 8).forEach(function (m) {
+        if (!m || typeof m.title !== 'string' || typeof m.artist !== 'string' || !m.title.trim()) return;
+        var song = { title: m.title.slice(0, 120), artist: m.artist.slice(0, 120), artwork: m.artwork };
+        if (seen[songKey(song)]) return;
+        seen[songKey(song)] = true;
+        byLyrics.push(songRow(song, typeof m.line === 'string' ? m.line.slice(0, 140) : ''));
+      });
+      if (byLyrics.length) {
+        rows.appendChild(el('div', 'label', 'Matched by lyrics'));
+        byLyrics.forEach(function (r) { rows.appendChild(r); count++; });
+      }
+      // A song being added keeps its "Adding…" while the list is drawn again.
+      shown.forEach(function (item) {
+        before.forEach(function (old) { if (old.busy && songKey(old.song) === songKey(item.song)) { item.busy = true; item.button.disabled = true; item.button.textContent = 'Adding…'; old.twin = item; } });
+      });
+      if (songCount < 3 && !lyricsAsked) askLyrics();
+      var waitingForLyrics = lyricsAsked && matches === undefined;
+      if (count === 0) {
+        var text = songs === null ? (navigator.onLine === false ? "You're offline. Check your connection." : "Search isn't answering. Try again in a moment.")
+          : waitingForLyrics ? 'Looking through lyrics…' : 'No songs found. Try fewer words.';
+        if (songs === null && waitingForLyrics) text = 'Looking through lyrics…';
+        rows.appendChild(el('div', 'note', text));
+      }
+      clear(box);
+      box.appendChild(rows);
+      markResults();
+    };
+    if (term.split(/\s+/).length >= 3) askLyrics();
+    itunes(term).then(function (data) { songs = data && Array.isArray(data.results) ? data.results : []; draw(); }, function () { songs = null; draw(); });
+  }
+  $('q').addEventListener('input', function () {
+    var term = $('q').value.replace(/\s+/g, ' ').trim().slice(0, 100);
+    clearTimeout(searchTimer);
+    if (term.length < 2) { search(term); return; }
+    searchTimer = setTimeout(function () { search(term); }, 350);
+  });
+  $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('q').blur(); });
+  EXAMPLES.forEach(function (text) {
+    var b = el('button', 'example', text);
+    b.type = 'button';
+    b.addEventListener('click', function () { $('q').value = text; search(text); });
+    $('examples').appendChild(b);
+  });
+
+  function add(item) {
+    if (item.busy || item.button.disabled) return;
+    item.busy = true;
+    item.button.disabled = true;
+    item.button.textContent = 'Adding…';
+    var song = item.song;
+    rpc('jb_add', { p_code: link.code, p_pin: pin, p_title: song.title, p_artist: song.artist, p_artwork: safeArt(song.artwork) || null, p_name: name, p_guest: guest }).then(function (res) {
+      item.busy = false;
+      while (item.twin) { item = item.twin; item.busy = false; }
+      if (res && res.ok) {
+        var where = ordinal(res.position || 1) + ' in line';
+        item.button.textContent = 'Added ✓';
+        item.place.textContent = where;
+        toast('Added ✓ · ' + where);
+        state.queue = state.queue.concat([{ id: res.id, title: song.title, artist: song.artist, requester: name, mine: true }]);
+        drawQueue();
+        poll();
+        return;
+      }
+      var why = res && res.error;
+      if (why === 'ended') return ended();
+      if (why === 'wrong_pin') { pin = ''; remember(pinKey, ''); return askToJoin('The PIN has changed. Type the one on the TV.'); }
+      if (why === 'bad_name') { askToJoin(REASONS.bad_name, true); return; }
+      toast(REASONS[why] || "Couldn't add that one. Try another.", true);
+      markResults();
+      if (why === 'duplicate') { item.button.disabled = true; item.button.textContent = 'In queue'; }
+    }, function () {
+      item.busy = false;
+      while (item.twin) { item = item.twin; item.busy = false; }
+      toast(navigator.onLine === false ? "You're offline. Check your connection and try again." : "Can't reach the party. Try again in a moment.", true);
+      markResults();
+    });
+  }
+
+  function enter(first) {
+    $('whoName').textContent = name;
+    show('party');
+    if (first) { state = first; }
+    drawQueue();
+    markResults();
+    polling = true;
+    if (first) pollTimer = setTimeout(poll, 5000); else poll();
+  }
+
+  // ---- start ----
+  if (!link) stop("This link isn't complete", 'Scan the code on the TV again with your phone camera.');
+  else if (!name || !pin) askToJoin('');
+  else enter(null);
+  window.addEventListener('hashchange', function () { location.reload(); });
+})();
+</script>
+</body>
+</html>
